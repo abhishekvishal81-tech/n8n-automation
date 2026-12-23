@@ -1,0 +1,155 @@
+{
+  "name": "TechGadgets - Market Entry Advisor",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "TechGadgets | Market Entry Advisor",
+        "formDescription": "Illustrative decision-support demo. Select a segment; adjust the assumptions before calculation. No email, cloud integrations or external AI calls.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Market Segment",
+              "fieldType": "dropdown",
+              "fieldName": "marketSegment",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Premium"
+                  },
+                  {
+                    "option": "Mid-Market"
+                  },
+                  {
+                    "option": "Budget"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Target Price (INR)",
+              "fieldName": "targetPrice",
+              "fieldType": "number",
+              "defaultValue": "25000",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Unit Cost (INR)",
+              "fieldName": "unitCost",
+              "fieldType": "number",
+              "defaultValue": "15000",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Annual Fixed Costs (INR)",
+              "fieldName": "fixedCosts",
+              "fieldType": "number",
+              "defaultValue": "5000000",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Market Size (units/year)",
+              "fieldName": "marketSize",
+              "fieldType": "number",
+              "defaultValue": "50000",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Expected Market Share (%)",
+              "fieldName": "marketShare",
+              "fieldType": "number",
+              "defaultValue": "10",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Competitive Intensity (1-10)",
+              "fieldName": "competitiveIntensity",
+              "fieldType": "number",
+              "defaultValue": "6",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Required Investment (INR)",
+              "fieldName": "requiredInvestment",
+              "fieldType": "number",
+              "defaultValue": "10000000",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Analyze scenario",
+          "appendAttribution": false,
+          "path": "techgadgets-market-entry"
+        },
+        "responseMode": "lastNode"
+      },
+      "id": "b0f10000-1111-4444-8888-000000000004",
+      "name": "Market entry form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "b0f10000-1111-4444-8888-000000000040"
+    },
+    {
+      "parameters": {
+        "jsCode": "function calculate(raw) {\n  const segment = String(raw.marketSegment ?? '');\n  const allowed = ['Premium', 'Mid-Market', 'Budget'];\n  if (!allowed.includes(segment)) throw new Error('Select a valid market segment.');\n  const number = (key, min, max = 1e12) => {\n    if (raw[key] === undefined || raw[key] === null || String(raw[key]).trim() === '') throw new Error(key + ' is required.');\n    const n = Number(raw[key]);\n    if (!Number.isFinite(n) || n < min || n > max) throw new Error(key + ' must be between ' + min + ' and ' + max);\n    return n;\n  };\n  const targetPrice = number('targetPrice', 1);\n  const unitCost = number('unitCost', 0);\n  const fixedCosts = number('fixedCosts', 0);\n  const marketSize = number('marketSize', 1, 1e8);\n  const marketShare = number('marketShare', 0, 100);\n  const competitiveIntensity = number('competitiveIntensity', 1, 10);\n  const requiredInvestment = number('requiredInvestment', 1);\n  if (!Number.isInteger(marketSize)) throw new Error('marketSize must be a whole number.');\n  const contributionMargin = targetPrice - unitCost;\n  const projectedUnits = Math.floor(marketSize * marketShare / 100);\n  const projectedRevenue = projectedUnits * targetPrice;\n  const projectedCOGS = projectedUnits * unitCost;\n  const annualProfit = projectedRevenue - projectedCOGS - fixedCosts;\n  const halfMarketShareUnits = Math.floor(marketSize * marketShare / 200);\n  const halfMarketShareProfit = halfMarketShareUnits * contributionMargin - fixedCosts;\n  const round = n => Math.round(n * 100) / 100;\n  let recommendation = 'PILOT: validate demand and cost assumptions.';\n  if (contributionMargin <= 0 || annualProfit <= 0) recommendation = 'REWORK: not profitable under these assumptions.';\n  else if (halfMarketShareProfit < 0) recommendation = 'CAUTION: a downside scenario is loss-making.';\n  else if (competitiveIntensity >= 8) recommendation = 'PILOT: strong competition requires differentiation.';\n  const riskFlags = [];\n  if (contributionMargin <= 0) riskFlags.push('Non-positive contribution margin');\n  if (annualProfit <= 0) riskFlags.push('Annual loss or break-even');\n  if (halfMarketShareProfit < 0) riskFlags.push('Loss at half expected share');\n  if (competitiveIntensity >= 8) riskFlags.push('High competitive intensity');\n  return {marketSegment:segment,targetPrice,unitCost,fixedCosts,marketSize,marketShare,competitiveIntensity,requiredInvestment,contributionMargin,\n    breakEvenVolume:contributionMargin > 0 ? Math.ceil(fixedCosts/contributionMargin) : null,\n    projectedUnits,projectedRevenue,projectedCOGS,annualProfit,\n    roi:round(100*annualProfit/requiredInvestment),\n    investmentPaybackYears:annualProfit > 0 ? round(requiredInvestment/annualProfit) : null,\n    halfMarketShareUnits,halfMarketShareProfit,recommendation,riskFlags,\n    analysisMethod:'Deterministic rule-based analysis; not an AI model or real market forecast.'};\n}\nconst input=$input.first().json;\nconst raw={};\nconst labels=[[\"marketSegment\",\"Market Segment\"],[\"targetPrice\",\"Target Price (INR)\"],[\"unitCost\",\"Unit Cost (INR)\"],[\"fixedCosts\",\"Annual Fixed Costs (INR)\"],[\"marketSize\",\"Market Size (units/year)\"],[\"marketShare\",\"Expected Market Share (%)\"],[\"competitiveIntensity\",\"Competitive Intensity (1-10)\"],[\"requiredInvestment\",\"Required Investment (INR)\"]];\nfor(const [key,label] of labels) raw[key]=input[key]??input[label];\nconst result=calculate(raw);\nconst money=n=> 'INR '+n.toLocaleString('en-IN',{maximumFractionDigits:2});\nconst rows=[['Annual projected units',result.projectedUnits.toLocaleString('en-IN')],['Revenue',money(result.projectedRevenue)],['Annual operating profit',money(result.annualProfit)],['ROI',result.roi+'%'],['Break-even units',result.breakEvenVolume??'Not attainable'],['Investment payback',result.investmentPaybackYears===null?'Not attainable':result.investmentPaybackYears+' years'],['Profit at half market share',money(result.halfMarketShareProfit)]];\nresult.reportHtml='<html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{margin:0;padding:24px;background:#f2f5fb;color:#18314d;font-family:Arial,sans-serif}main{max-width:760px;margin:auto;background:#fff;border-radius:20px;padding:32px;box-shadow:0 12px 40px #c8d4e5}h1{margin:4px 0;color:#17314e}small{color:#526e90}table{border-collapse:collapse;width:100%;margin:22px 0}td{padding:13px;border-bottom:1px solid #e4ebf4}td:nth-child(2){text-align:right;font-weight:bold}.decision{background:#dceee9;padding:18px;border-radius:12px}footer{font-size:13px;line-height:1.5;color:#526e90;margin-top:25px}</style></head><body><main><small>TECHGADGETS • MARKET ENTRY DECISION ADVISOR</small><h1>'+result.marketSegment+' segment</h1><p>Financial scenario and downside assessment</p><table>'+rows.map(([k,v])=>'<tr><td>'+k+'</td><td>'+v+'</td></tr>').join('')+'</table><div class=\"decision\"><strong>'+result.recommendation+'</strong><p>'+(result.riskFlags.join(' • ')||'No rule-based risk flags triggered.')+'</p></div><footer>Illustrative assumptions only. Deterministic financial model, not an AI forecast. Review with a human decision-maker.</footer></main></body></html>';\nreturn [{json:result}];"
+      },
+      "id": "b0f10000-1111-4444-8888-000000000005",
+      "name": "Calculate scenario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.reportHtml }}",
+        "options": {}
+      },
+      "id": "b0f10000-1111-4444-8888-000000000006",
+      "name": "Display results",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        600,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Market entry form": {
+      "main": [
+        [
+          {
+            "node": "Calculate scenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate scenario": {
+      "main": [
+        [
+          {
+            "node": "Display results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
